@@ -78,14 +78,17 @@ struct kf_track
     double last_measurement_time;
     double track_score;                 /**< Track quality score (default: 1.0) */
     
-    // 2D Bounding box information (YOLO format: center + size)
+    // 2D Bounding box information (YOLO format: center + size), in horizontal and vertical pixels
     bool has_2d_bbox;
-    double bbox_2d_center_x, bbox_2d_center_y, bbox_2d_width, bbox_2d_height;
+    typed::HorizontalPixels bbox_2d_center_x;
+    typed::VerticalPixels bbox_2d_center_y;
+    typed::HorizontalPixels bbox_2d_width;
+    typed::VerticalPixels bbox_2d_height;
     
     // 3D Bounding box information (center + size + orientation)
     bool has_3d_bbox;
-    Eigen::Vector3d bbox_3d_center;
-    Eigen::Vector3d bbox_3d_size;
+    typed::Position bbox_3d_center;
+    typed::Position bbox_3d_size;
     Eigen::Quaterniond bbox_3d_orientation;
     
     std::vector<std::string> attributes;
@@ -94,11 +97,11 @@ struct kf_track
     kf_track() :
         id(0), class_name("unknown"), confidence(1.0), n(0), 
         last_measurement_time(0.0), track_score(1.0),
-        has_2d_bbox(false), bbox_2d_center_x(0.0), bbox_2d_center_y(0.0), 
-        bbox_2d_width(0.0), bbox_2d_height(0.0), has_3d_bbox(false) {}
+        has_2d_bbox(false), bbox_2d_center_x{}, bbox_2d_center_y{}, 
+        bbox_2d_width{}, bbox_2d_height{}, has_3d_bbox(false), bbox_3d_center{}, bbox_3d_size{} {}
     
     // Helper function to get 2D bbox in top-left format (if needed for visualization)
-    void get2DBboxTopLeft(double& top_left_x, double& top_left_y) const {
+    void get2DBboxTopLeft(typed::HorizontalPixels& top_left_x, typed::VerticalPixels& top_left_y) const {
         top_left_x = bbox_2d_center_x - bbox_2d_width / 2.0;
         top_left_y = bbox_2d_center_y - bbox_2d_height / 2.0;
     }

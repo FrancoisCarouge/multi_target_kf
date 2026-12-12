@@ -25,22 +25,14 @@ namespace kf = fcarouge::kalman_filter::internal;
 
 using Volume = Quantity<mp_units::si::metre * mp_units::si::metre * mp_units::si::metre>;
 
-/// The position of a target, the output of the models: three lengths.
-using Position = Vector<Length, Length, Length>;
-using PositionCovariance = Matrix<Position, Position>;
-
 /// The state of the constant velocity model, position then velocity, and of the constant acceleration model,
 /// position, velocity, then acceleration.
 using VelocityState = Vector<Length, Length, Length, Speed, Speed, Speed>;
 using AccelerationState =
   Vector<Length, Length, Length, Speed, Speed, Speed, Acceleration, Acceleration, Acceleration>;
 
-/// The typed position of a measurement, the boundary with the untyped messages.
-[[nodiscard]] inline Position position_of(const sensor_measurement & z)
-{
-  using mp_units::si::metre;
-  return Position{z.z(0) * metre, z.z(1) * metre, z.z(2) * metre};
-}
+/// The position of a measurement, the output of the models.
+[[nodiscard]] inline Position position_of(const sensor_measurement & z) { return z.z; }
 
 /// The determinant of a 3x3 typed covariance, by cofactors, typed as the product of its diagonal.
 template <typename Covariance>

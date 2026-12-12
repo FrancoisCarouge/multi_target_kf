@@ -34,9 +34,8 @@ sensor_measurement makeMeasurement(double time_stamp, double x, double y, double
     sensor_measurement meas;
     meas.time_stamp = time_stamp;
     meas.id = 0;
-    meas.z = Eigen::VectorXd::Zero(3);
-    meas.z << x, y, z;
-    meas.R = 0.01 * Eigen::MatrixXd::Identity(3, 3);
+    meas.z = typed::vector_of<typed::Position>(x, y, z);
+    meas.R = typed::diagonal_of<typed::PositionCovariance>(0.01, 0.01, 0.01);
     return meas;
 }
 
@@ -145,9 +144,9 @@ TEST(MotionModelTest, ConstantVelocityPredictAndUpdate) {
     const auto updated = ConstantVelocity::state_values(filter);
 
     // The updated state should be closer to the measurement than the prediction
-    EXPECT_NEAR(updated[0], meas.z(0), 0.1);
-    EXPECT_NEAR(updated[1], meas.z(1), 0.1);
-    EXPECT_NEAR(updated[2], meas.z(2), 0.1);
+    EXPECT_NEAR(updated[0], typed::value_of<0>(meas.z), 0.1);
+    EXPECT_NEAR(updated[1], typed::value_of<1>(meas.z), 0.1);
+    EXPECT_NEAR(updated[2], typed::value_of<2>(meas.z), 0.1);
 }
 
 TEST(MotionModelTest, ConstantAccelerationPredictAndUpdate) {
@@ -171,9 +170,9 @@ TEST(MotionModelTest, ConstantAccelerationPredictAndUpdate) {
     const auto updated = ConstantAcceleration::state_values(filter);
 
     // The updated state should be closer to the measurement than the prediction
-    EXPECT_NEAR(updated[0], meas.z(0), 0.1);
-    EXPECT_NEAR(updated[1], meas.z(1), 0.1);
-    EXPECT_NEAR(updated[2], meas.z(2), 0.1);
+    EXPECT_NEAR(updated[0], typed::value_of<0>(meas.z), 0.1);
+    EXPECT_NEAR(updated[1], typed::value_of<1>(meas.z), 0.1);
+    EXPECT_NEAR(updated[2], typed::value_of<2>(meas.z), 0.1);
 }
 
 int main(int argc, char **argv) {

@@ -126,6 +126,30 @@ using Length = Quantity<mp_units::si::metre>;
 using Speed = Quantity<mp_units::si::metre / mp_units::si::second>;
 using Acceleration = Quantity<mp_units::si::metre / (mp_units::si::second * mp_units::si::second)>;
 using Time = Quantity<mp_units::si::second>;
+using AngularSpeed = Quantity<mp_units::si::radian / mp_units::si::second>;
+
+// Pixel counts along an image's columns and rows: both are counts, but adding a horizontal count to a vertical
+// one is a defect.
+inline constexpr struct pixel_x : mp_units::quantity_spec<mp_units::dimensionless, mp_units::strict_kind>
+{
+} pixel_x;
+inline constexpr struct pixel_y : mp_units::quantity_spec<mp_units::dimensionless, mp_units::strict_kind>
+{
+} pixel_y;
+
+// Their units, of the kinds above. Units rather than the references pixel_x[one] and pixel_y[one]: Clang 22
+// rejects a quantity of a named quantity specification, which Clang 20 and 21 accept.
+inline constexpr struct horizontal_pixel final
+  : mp_units::named_unit<"px_x", mp_units::one, mp_units::kind_of<pixel_x>>
+{
+} horizontal_pixel;
+inline constexpr struct vertical_pixel final
+  : mp_units::named_unit<"px_y", mp_units::one, mp_units::kind_of<pixel_y>>
+{
+} vertical_pixel;
+
+using HorizontalPixels = Quantity<horizontal_pixel>;
+using VerticalPixels = Quantity<vertical_pixel>;
 
 /// A column vector of the given element types.
 template <typename... Types>
@@ -137,6 +161,17 @@ template <typename Rows, typename Columns>
 using Matrix = fcarouge::typed_matrix<
   fcarouge::sparse_matrix<double, fcarouge::sparse::dense<Rows::rows, Columns::rows>>,
   typename Rows::row_indexes, typename Columns::row_indexes>;
+
+/// The position of a measurement or a target, the extent of a box: three lengths, and the measurements'
+/// velocities and accelerations, with their covariances.
+using Position = Vector<Length, Length, Length>;
+using PositionCovariance = Matrix<Position, Position>;
+using Velocity = Vector<Speed, Speed, Speed>;
+using VelocityCovariance = Matrix<Velocity, Velocity>;
+using AngularVelocity = Vector<AngularSpeed, AngularSpeed, AngularSpeed>;
+using AngularVelocityCovariance = Matrix<AngularVelocity, AngularVelocity>;
+using LinearAcceleration = Vector<Acceleration, Acceleration, Acceleration>;
+using LinearAccelerationCovariance = Matrix<LinearAcceleration, LinearAcceleration>;
 
 /// The type of an element of a typed matrix.
 template <typename Typed, std::size_t Row, std::size_t Column = 0>
@@ -153,6 +188,35 @@ template <std::size_t Row, typename Typed>
 [[nodiscard]] constexpr double value_of(const Typed & vector)
 {
   return vector.template at<Row>().numerical_value_in(Element<Typed, Row>::unit);
+}
+
+/// A three-element vector of the given numbers, each in its element's unit, and a diagonal covariance of the
+/// given variances: the boundary with the messages.
+template <typename Typed>
+[[nodiscard]] constexpr Typed vector_of(const double x, const double y, const double z)
+{
+  return Typed{x * Element<Typed, 0>::reference, y * Element<Typed, 1>::reference,
+               z * Element<Typed, 2>::reference};
+}
+
+template <typename Typed>
+[[nodiscard]] constexpr Typed diagonal_of(const double x, const double y, const double z)
+{
+  Typed result{};
+  result.template at<0, 0>(x * Element<Typed, 0, 0>::reference);
+  result.template at<1, 1>(y * Element<Typed, 1, 1>::reference);
+  result.template at<2, 2>(z * Element<Typed, 2, 2>::reference);
+  return result;
+}
+
+/// The Euclidean norm of a three-element vector of one unit.
+template <typename Typed>
+[[nodiscard]] auto norm(const Typed & vector)
+{
+  const auto x{vector.template at<0>()};
+  const auto y{vector.template at<1>()};
+  const auto z{vector.template at<2>()};
+  return mp_units::sqrt(x * x + y * y + z * z);
 }
 }  // namespace multi_target_kf::typed
 

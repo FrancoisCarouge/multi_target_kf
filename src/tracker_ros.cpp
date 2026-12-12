@@ -221,16 +221,14 @@ void TrackerROS::poseArrayCallback(const geometry_msgs::msg::PoseArray & msg)
          RCLCPP_WARN(this->get_logger(), "[poseArrayCallback]: Measurement time = %f.", z.time_stamp);
       
       z.id = 0;
-      z.z = Eigen::MatrixXd::Zero(3,1); // 3, because it's always position only, for now!
-      z.z(0) = (*it).position.x;
-      z.z(1) = (*it).position.y;
-      z.z(2) = (*it).position.z;
+      // 3, because it's always position only, for now!
+      z.z = typed::vector_of<typed::Position>((*it).position.x, (*it).position.y, (*it).position.z);
       
-      auto nrm = z.z.norm();
+      const double nrm = typed::norm(z.z).numerical_value_in(mp_units::si::metre);
       if(nrm > 10000.0 || isnan(nrm))
       {
          if(base().debug_)
-            RCLCPP_WARN(this->get_logger(), "[poseArrayCallback] Measurement norm is very large %f", z.z.norm());
+            RCLCPP_WARN(this->get_logger(), "[poseArrayCallback] Measurement norm is very large %f", nrm);
          continue;
       }
       
@@ -293,46 +291,42 @@ enhanced_measurement TrackerROS::convertFromDetectionMsg(const multi_target_kf::
    meas.confidence = detection_msg.confidence;
    
    // Position
-   meas.position = Eigen::VectorXd::Zero(3);
-   meas.position(0) = detection_msg.position.x;
-   meas.position(1) = detection_msg.position.y;
-   meas.position(2) = detection_msg.position.z;
+   meas.position = typed::vector_of<typed::Position>(
+      detection_msg.position.x, detection_msg.position.y, detection_msg.position.z);
    
    // Position covariance (diagonal)
-   meas.position_cov = Eigen::MatrixXd::Identity(3, 3);
-   meas.position_cov(0, 0) = detection_msg.position_covariance.x;
-   meas.position_cov(1, 1) = detection_msg.position_covariance.y;
-   meas.position_cov(2, 2) = detection_msg.position_covariance.z;
+   meas.position_cov = typed::diagonal_of<typed::PositionCovariance>(
+      detection_msg.position_covariance.x, detection_msg.position_covariance.y,
+      detection_msg.position_covariance.z);
    
    // Linear velocity
    meas.has_linear_velocity = (detection_msg.linear_velocity.x != 0.0 || 
                               detection_msg.linear_velocity.y != 0.0 || 
                               detection_msg.linear_velocity.z != 0.0);
    if (meas.has_linear_velocity) {
-      meas.linear_velocity = Eigen::VectorXd::Zero(3);
-      meas.linear_velocity(0) = detection_msg.linear_velocity.x;
-      meas.linear_velocity(1) = detection_msg.linear_velocity.y;
-      meas.linear_velocity(2) = detection_msg.linear_velocity.z;
+      meas.linear_velocity = typed::vector_of<typed::Velocity>(
+         detection_msg.linear_velocity.x, detection_msg.linear_velocity.y,
+         detection_msg.linear_velocity.z);
    }
    
    // 2D Bounding box (YOLO format: already center + size)
    meas.has_2d_bbox = detection_msg.has_2d_bbox;
    if (meas.has_2d_bbox) {
-      meas.bbox_2d_center_x = detection_msg.bbox_2d_center_x;
-      meas.bbox_2d_center_y = detection_msg.bbox_2d_center_y;
-      meas.bbox_2d_width = detection_msg.bbox_2d_width;
-      meas.bbox_2d_height = detection_msg.bbox_2d_height;
+      meas.bbox_2d_center_x = detection_msg.bbox_2d_center_x * typed::horizontal_pixel;
+      meas.bbox_2d_center_y = detection_msg.bbox_2d_center_y * typed::vertical_pixel;
+      meas.bbox_2d_width = detection_msg.bbox_2d_width * typed::horizontal_pixel;
+      meas.bbox_2d_height = detection_msg.bbox_2d_height * typed::vertical_pixel;
    }
    
    // 3D Bounding box
    meas.has_3d_bbox = detection_msg.has_3d_bbox;
    if (meas.has_3d_bbox) {
-      meas.bbox_3d_center = Eigen::Vector3d(
+      meas.bbox_3d_center = typed::vector_of<typed::Position>(
          detection_msg.bbox_3d_center.x,
          detection_msg.bbox_3d_center.y,
          detection_msg.bbox_3d_center.z
       );
-      meas.bbox_3d_size = Eigen::Vector3d(
+      meas.bbox_3d_size = typed::vector_of<typed::Position>(
          detection_msg.bbox_3d_size.x,
          detection_msg.bbox_3d_size.y,
          detection_msg.bbox_3d_size.z
@@ -461,21 +455,21 @@ void TrackerROS::publishCertainTracks(void)
       // 2D Bounding box
       track_msg.has_2d_bbox = (*it).has_2d_bbox;
       if ((*it).has_2d_bbox) {
-         track_msg.bbox_2d_center_x = (*it).bbox_2d_center_x;
-         track_msg.bbox_2d_center_y = (*it).bbox_2d_center_y;
-         track_msg.bbox_2d_width = (*it).bbox_2d_width;
-         track_msg.bbox_2d_height = (*it).bbox_2d_height;
+         track_msg.bbox_2d_center_x = (*it).bbox_2d_center_x.numerical_value_in(typed::horizontal_pixel);
+         track_msg.bbox_2d_center_y = (*it).bbox_2d_center_y.numerical_value_in(typed::vertical_pixel);
+         track_msg.bbox_2d_width = (*it).bbox_2d_width.numerical_value_in(typed::horizontal_pixel);
+         track_msg.bbox_2d_height = (*it).bbox_2d_height.numerical_value_in(typed::vertical_pixel);
       }
       
       // 3D Bounding box
       track_msg.has_3d_bbox = (*it).has_3d_bbox;
       if ((*it).has_3d_bbox) {
-         track_msg.bbox_3d_center.x = (*it).bbox_3d_center.x();
-         track_msg.bbox_3d_center.y = (*it).bbox_3d_center.y();
-         track_msg.bbox_3d_center.z = (*it).bbox_3d_center.z();
-         track_msg.bbox_3d_size.x = (*it).bbox_3d_size.x();
-         track_msg.bbox_3d_size.y = (*it).bbox_3d_size.y();
-         track_msg.bbox_3d_size.z = (*it).bbox_3d_size.z();
+         track_msg.bbox_3d_center.x = typed::value_of<0>((*it).bbox_3d_center);
+         track_msg.bbox_3d_center.y = typed::value_of<1>((*it).bbox_3d_center);
+         track_msg.bbox_3d_center.z = typed::value_of<2>((*it).bbox_3d_center);
+         track_msg.bbox_3d_size.x = typed::value_of<0>((*it).bbox_3d_size);
+         track_msg.bbox_3d_size.y = typed::value_of<1>((*it).bbox_3d_size);
+         track_msg.bbox_3d_size.z = typed::value_of<2>((*it).bbox_3d_size);
          track_msg.bbox_3d_orientation.w = (*it).bbox_3d_orientation.w();
          track_msg.bbox_3d_orientation.x = (*it).bbox_3d_orientation.x();
          track_msg.bbox_3d_orientation.y = (*it).bbox_3d_orientation.y();
@@ -597,21 +591,21 @@ void TrackerROS::publishAllTracks(void)
      // 2D Bounding box
      track_msg.has_2d_bbox = (*it).has_2d_bbox;
      if ((*it).has_2d_bbox) {
-        track_msg.bbox_2d_center_x = (*it).bbox_2d_center_x;
-        track_msg.bbox_2d_center_y = (*it).bbox_2d_center_y;
-        track_msg.bbox_2d_width = (*it).bbox_2d_width;
-        track_msg.bbox_2d_height = (*it).bbox_2d_height;
+        track_msg.bbox_2d_center_x = (*it).bbox_2d_center_x.numerical_value_in(typed::horizontal_pixel);
+        track_msg.bbox_2d_center_y = (*it).bbox_2d_center_y.numerical_value_in(typed::vertical_pixel);
+        track_msg.bbox_2d_width = (*it).bbox_2d_width.numerical_value_in(typed::horizontal_pixel);
+        track_msg.bbox_2d_height = (*it).bbox_2d_height.numerical_value_in(typed::vertical_pixel);
      }
      
      // 3D Bounding box
      track_msg.has_3d_bbox = (*it).has_3d_bbox;
      if ((*it).has_3d_bbox) {
-        track_msg.bbox_3d_center.x = (*it).bbox_3d_center.x();
-        track_msg.bbox_3d_center.y = (*it).bbox_3d_center.y();
-        track_msg.bbox_3d_center.z = (*it).bbox_3d_center.z();
-        track_msg.bbox_3d_size.x = (*it).bbox_3d_size.x();
-        track_msg.bbox_3d_size.y = (*it).bbox_3d_size.y();
-        track_msg.bbox_3d_size.z = (*it).bbox_3d_size.z();
+        track_msg.bbox_3d_center.x = typed::value_of<0>((*it).bbox_3d_center);
+        track_msg.bbox_3d_center.y = typed::value_of<1>((*it).bbox_3d_center);
+        track_msg.bbox_3d_center.z = typed::value_of<2>((*it).bbox_3d_center);
+        track_msg.bbox_3d_size.x = typed::value_of<0>((*it).bbox_3d_size);
+        track_msg.bbox_3d_size.y = typed::value_of<1>((*it).bbox_3d_size);
+        track_msg.bbox_3d_size.z = typed::value_of<2>((*it).bbox_3d_size);
         track_msg.bbox_3d_orientation.w = (*it).bbox_3d_orientation.w();
         track_msg.bbox_3d_orientation.x = (*it).bbox_3d_orientation.x();
         track_msg.bbox_3d_orientation.y = (*it).bbox_3d_orientation.y();

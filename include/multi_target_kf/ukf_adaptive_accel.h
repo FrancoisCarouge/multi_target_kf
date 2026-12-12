@@ -637,7 +637,7 @@ public:
         Eigen::MatrixXd K = Pxz * S.inverse();
         
         // Compute innovation
-        Eigen::VectorXd innovation = z.z - z_pred;
+        Eigen::VectorXd innovation = untyped(z.z) - z_pred;
         
         // Update state and covariance
         xx.x = s.x + K * innovation;
@@ -653,7 +653,7 @@ public:
             std::cout << "[AdaptiveAccelUKF::updateX] predicted state P: \n" << s.P << "\n";
             std::cout << "[AdaptiveAccelUKF::updateX] Kalman gain: \n" << K << "\n";
             std::cout << "[AdaptiveAccelUKF::updateX] uncorrected state: \n" << s.x << "\n";
-            std::cout << "[AdaptiveAccelUKF::updateX] measurement: \n" << z.z << "\n";
+            std::cout << "[AdaptiveAccelUKF::updateX] measurement: \n" << untyped(z.z) << "\n";
             std::cout << "[AdaptiveAccelUKF::updateX] corrected state: \n" << xx.x << "\n";
         }
         
@@ -672,7 +672,7 @@ public:
         predictMeasurement(xx.x, xx.P, z_pred, S, Pxz);
         
         // Compute innovation
-        Eigen::VectorXd y = z.z - z_pred;
+        Eigen::VectorXd y = untyped(z.z) - z_pred;
         
         // Compute log-likelihood
         double det_S = S.determinant();
@@ -697,9 +697,9 @@ public:
         state.x = Eigen::MatrixXd::Zero(NUM_STATES, 1);
         
         // Set position from measurement
-        state.x(0) = z.z(0);
-        state.x(1) = z.z(1);
-        state.x(2) = z.z(2);
+        state.x(0) = untyped(z.z)(0);
+        state.x(1) = untyped(z.z)(1);
+        state.x(2) = untyped(z.z)(2);
         
         // Initialize velocity and acceleration to zero
         // Positions 3-8 remain at zero
@@ -718,7 +718,7 @@ public:
         // This is simpler than log-likelihood and just computes Euclidean distance
         // between measurement and state projection
         Eigen::VectorXd z_pred = h(xx.x);
-        auto y = zz.z - z_pred;
+        Eigen::VectorXd y = untyped(zz.z) - z_pred;
         auto nrm = y.norm();
         
         if (debug_) printf("[AdaptiveAccelUKF::computeDistance] Distance between state and measurement = %f\n", nrm);
